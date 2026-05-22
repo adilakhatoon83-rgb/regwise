@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RegWise — Agentic Regulatory Compliance | Canara Bank</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #020617; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+    .badge-pending     { background:rgba(100,116,139,.2); color:#94a3b8; border:1px solid rgba(100,116,139,.3); }
+    .badge-processing  { background:rgba(59,130,246,.2);  color:#93c5fd; border:1px solid rgba(59,130,246,.3); }
+    .badge-processed   { background:rgba(16,185,129,.2);  color:#6ee7b7; border:1px solid rgba(16,185,129,.3); }
+    .badge-in_progress { background:rgba(245,158,11,.2);  color:#fcd34d; border:1px solid rgba(245,158,11,.3); }
+    .badge-completed   { background:rgba(16,185,129,.2);  color:#6ee7b7; border:1px solid rgba(16,185,129,.3); }
+    .badge-overdue     { background:rgba(239,68,68,.2);   color:#fca5a5; border:1px solid rgba(239,68,68,.3); }
+    .badge-error       { background:rgba(239,68,68,.2);   color:#fca5a5; border:1px solid rgba(239,68,68,.3); }
+    .badge-high        { background:rgba(239,68,68,.2);   color:#fca5a5; border:1px solid rgba(239,68,68,.3); }
+    .badge-medium      { background:rgba(245,158,11,.2);  color:#fcd34d; border:1px solid rgba(245,158,11,.3); }
+    .badge-low         { background:rgba(16,185,129,.2);  color:#6ee7b7; border:1px solid rgba(16,185,129,.3); }
+    .tab-btn { padding: 12px 16px; font-size: 14px; font-weight: 500; border: none; background: transparent; cursor: pointer; border-bottom: 2px solid transparent; color: #94a3b8; transition: all .2s; }
+    .tab-btn:hover { color: #e2e8f0; }
+    .tab-btn.active { border-bottom-color: #60a5fa; color: #60a5fa; }
+    .col-top-pending     { border-top: 3px solid #64748b; }
+    .col-top-in_progress { border-top: 3px solid #f59e0b; }
+    .col-top-completed   { border-top: 3px solid #10b981; }
+    .col-top-overdue     { border-top: 3px solid #ef4444; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:50; padding:1rem; }
+    .hidden { display: none !important; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .blink { animation: pulse 1.6s infinite; }
+    ::-webkit-scrollbar { width:4px; }
+    ::-webkit-scrollbar-track { background:#0f172a; }
+    ::-webkit-scrollbar-thumb { background:#334155; border-radius:2px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ════════════════════════════════════════════════════════════════ -->
+<header style="position:sticky;top:0;z-index:40;background:rgba(15,23,42,.85);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.1);">
+  <div style="max-width:1280px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#1d4ed8,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:white;box-shadow:0 4px 14px rgba(37,99,235,.4);">R</div>
+      <div>
+        <h1 style="font-size:18px;font-weight:800;color:white;margin:0;letter-spacing:-.3px;">RegWise</h1>
+        <p style="font-size:11px;color:#94a3b8;margin:0;">Agentic Regulatory Compliance · Canara Bank</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="text-align:right;">
+        <p style="font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.1em;margin:0;">Compliance Score</p>
+        <span id="header-score" style="font-size:34px;font-weight:900;color:#34d399;line-height:1;">—%</span>
+      </div>
+      <div id="agent-indicator" style="width:10px;height:10px;border-radius:50%;background:#334155;" title="Agent activity"></div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ TABS ══════════════════════════════════════════════════════════════════ -->
+<div style="border-bottom:1px solid rgba(255,255,255,.08);padding:0 24px;background:rgba(15,23,42,.5);">
+  <div style="max-width:1280px;margin:0 auto;display:flex;gap:2px;">
+    <button class="tab-btn active" data-tab="dashboard"   onclick="showTab('dashboard')">Dashboard</button>
+    <button class="tab-btn"        data-tab="regulations" onclick="showTab('regulations')">Regulations</button>
+    <button class="tab-btn"        data-tab="maps"        onclick="showTab('maps')">Action Points</button>
+    <button class="tab-btn"        data-tab="logs"        onclick="showTab('logs')">Agent Logs</button>
+  </div>
+</div>
+
+<!-- ═══ MAIN ══════════════════════════════════════════════════════════════════ -->
+<main style="max-width:1280px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px;">
+
+  <!-- ── DASHBOARD ──────────────────────────────────────────────────────────── -->
+  <div id="tab-dashboard">
+    <div id="stats-bar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-bottom:24px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div class="glass" style="padding:20px;">
+        <h3 style="font-size:13px;font-weight:600;color:white;margin:0 0 14px;">Department Compliance Scores</h3>
+        <canvas id="dept-chart"></canvas>
+        <p id="dept-empty" style="color:#475569;font-size:13px;text-align:center;padding:50px 0;" class="hidden">Process a regulation to see scores</p>
+      </div>
+      <div class="glass" style="padding:20px;">
+        <h3 style="font-size:13px;font-weight:600;color:white;margin:0 0 14px;">Live Agent Activity</h3>
+        <div id="dash-logs" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REGULATIONS ────────────────────────────────────────────────────────── -->
+  <div id="tab-regulations" class="hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <h2 style="font-size:18px;font-weight:700;color:white;margin:0;">Regulatory Feed</h2>
+      <span style="font-size:11px;color:#475569;">Auto-refreshes every 4 s</span>
+    </div>
+    <div id="regulations-list" style="display:flex;flex-direction:column;gap:14px;"></div>
+  </div>
+
+  <!-- ── MAPS ───────────────────────────────────────────────────────────────── -->
+  <div id="tab-maps" class="hidden">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+      <h2 style="font-size:18px;font-weight:700;color:white;margin:0;">Measurable Action Points</h2>
+      <select id="dept-filter" onchange="renderMaps()" style="margin-left:auto;background:#1e293b;border:1px solid rgba(255,255,255,.1);color:#e2e8f0;font-size:12px;border-radius:8px;padding:6px 12px;cursor:pointer;">
+        <option value="">All departments</option>
+      </select>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;">
+      <div id="kanban-pending"     class="glass col-top-pending"     style="padding:12px;"></div>
+      <div id="kanban-in_progress" class="glass col-top-in_progress" style="padding:12px;"></div>
+      <div id="kanban-completed"   class="glass col-top-completed"   style="padding:12px;"></div>
+      <div id="kanban-overdue"     class="glass col-top-overdue"     style="padding:12px;"></div>
+    </div>
+  </div>
+
+  <!-- ── LOGS ───────────────────────────────────────────────────────────────── -->
+  <div id="tab-logs" class="hidden">
+    <h2 style="font-size:18px;font-weight:700;color:white;margin:0 0 16px;">Agent Activity Log</h2>
+    <div class="glass" style="padding:20px;">
+      <div id="full-logs" style="display:flex;flex-direction:column;gap:10px;max-height:72vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══ VALIDATION MODAL ═══════════════════════════════════════════════════════ -->
+<div id="validation-modal" class="modal-bg hidden">
+  <div class="glass" style="width:100%;max-width:520px;padding:24px;display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:8px;height:8px;border-radius:50%;background:#10b981;"></div>
+      <h3 style="font-weight:700;color:white;margin:0;">ValidatorAgent — Completion Check</h3>
+    </div>
+    <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:12px;">
+      <p id="modal-title" style="font-size:13px;font-weight:600;color:white;margin:0 0 4px;"></p>
+      <p id="modal-outcome" style="font-size:11px;color:#64748b;margin:0;line-height:1.5;"></p>
+    </div>
+    <div id="modal-form">
+      <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">Describe the evidence of completion. ValidatorAgent (Claude AI) will assess whether it genuinely proves the required outcome.</p>
+      <textarea id="modal-evidence" rows="4" placeholder="e.g. SOC was commissioned on 15 Jan 2025. 24×7 monitoring confirmed. CISO sign-off letter attached. Alert runbooks tested on 10 Jan. Vendor SLA includes 99.9% uptime guarantee..." style="width:100%;background:#0f172a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;font-size:13px;color:white;resize:none;box-sizing:border-box;font-family:inherit;outline:none;"></textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+        <button onclick="closeModal()" style="padding:8px 16px;background:transparent;border:1px solid rgba(255,255,255,.15);color:#94a3b8;border-radius:8px;cursor:pointer;font-size:13px;">Cancel</button>
+        <button id="modal-submit" onclick="submitValidation()" style="padding:8px 16px;background:#2563eb;border:none;color:white;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;">Submit to ValidatorAgent</button>
+      </div>
+    </div>
+    <div id="modal-result" class="hidden"></div>
+  </div>
+</div>
+
+<script>
+const API = '';  // same origin — FastAPI serves both
+let S = { dash: null, regs: [], maps: [], currentMapId: null };
+let deptChart = null;
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function showTab(id) {
+  ['dashboard','regulations','maps','logs'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('hidden', t!==id);
+    document.querySelector('[data-tab="'+t+'"]').classList.toggle('active', t===id);
+  });
+}
+
+// ── Fetch ─────────────────────────────────────────────────────────────────────
+async function fetchAll() {
+  try {
+    const [d, r, m] = await Promise.all([
+      fetch(`${API}/api/dashboard`).then(x=>x.json()),
+      fetch(`${API}/api/regulations`).then(x=>x.json()),
+      fetch(`${API}/api/maps`).then(x=>x.json()),
+    ]);
+    const wasProcessing = S.regs.some(r=>r.status==='processing');
+    S.dash=d; S.regs=r; S.maps=m;
+    const isProcessing = r.some(r=>r.status==='processing');
+    const ind = document.getElementById('agent-indicator');
+    ind.style.background = isProcessing ? '#60a5fa' : d.recent_logs?.length ? '#10b981' : '#334155';
+    if (isProcessing) ind.classList.add('blink'); else ind.classList.remove('blink');
+    render();
+  } catch(e) { /* backend starting */ }
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  if (S.dash) { renderHeader(); renderStats(); renderDeptChart(); renderLogs('dash-logs',12,true); renderLogs('full-logs',50,false); }
+  renderRegulations();
+  renderMaps();
+}
+
+function renderHeader() {
+  const s = S.dash.compliance_score??0;
+  const color = s>=80?'#34d399':s>=50?'#fbbf24':'#f87171';
+  const el = document.getElementById('header-score');
+  el.textContent = s.toFixed(1)+'%'; el.style.color = color;
+}
+
+function renderStats() {
+  const d = S.dash;
+  const sc = d.compliance_score??0;
+  const items = [
+    {l:'Compliance',    v:sc.toFixed(1)+'%', c: sc>=80?'#34d399':sc>=50?'#fbbf24':'#f87171'},
+    {l:'Regulations',   v:d.total_regulations,      c:'white'},
+    {l:'Processed',     v:d.processed_regulations,  c:'#60a5fa'},
+    {l:'Total MAPs',    v:d.total_maps,             c:'white'},
+    {l:'Completed',     v:d.completed_maps,         c:'#34d399'},
+    {l:'In Progress',   v:d.in_progress_maps,       c:'#fbbf24'},
+    {l:'Overdue',       v:d.overdue_maps,           c:'#f87171'},
+  ];
+  document.getElementById('stats-bar').innerHTML = items.map(i=>`
+    <div class="glass" style="padding:18px;">
+      <p style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.07em;margin:0 0 6px;">${i.l}</p>
+      <p style="font-size:26px;font-weight:900;color:${i.c};margin:0;">${i.v}</p>
+    </div>`).join('');
+}
+
+function renderDeptChart() {
+  const scores = S.dash.department_scores||[];
+  const canvas = document.getElementById('dept-chart');
+  const empty  = document.getElementById('dept-empty');
+  if (!scores.length) { canvas.style.display='none'; empty.classList.remove('hidden'); return; }
+  canvas.style.display=''; empty.classList.add('hidden');
+  const labels = scores.map(s=>s.department);
+  const data   = scores.map(s=>s.score);
+  const colors = data.map(v=>v>=80?'#34d399':v>=50?'#fbbf24':'#f87171');
+  if (deptChart) { deptChart.destroy(); deptChart=null; }
+  deptChart = new Chart(canvas, {
+    type:'bar',
+    data:{ labels, datasets:[{data, backgroundColor:colors, borderRadius:4}] },
+    options:{
+      indexAxis:'y', responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{
+        label: ctx => {
+          const s=scores[ctx.dataIndex];
+          return ` ${ctx.raw.toFixed(1)}%  (${s.completed}/${s.total} done, ${s.overdue} overdue)`;
+        }
+      }}},
+      scales:{
+        x:{ min:0, max:100, ticks:{color:'#94a3b8',font:{size:10},callback:v=>v+'%'}, grid:{color:'rgba(255,255,255,.04)'} },
+        y:{ ticks:{color:'#cbd5e1',font:{size:10}}, grid:{display:false} }
+      }
+    }
+  });
+}
+
+const AGENT_C = {
+  MonitorAgent:   {bg:'rgba(59,130,246,.14)',  c:'#93c5fd',  label:'Monitor'},
+  ParserAgent:    {bg:'rgba(168,85,247,.14)',  c:'#d8b4fe',  label:'Parser'},
+  RouterAgent:    {bg:'rgba(245,158,11,.14)',  c:'#fcd34d',  label:'Router'},
+  ValidatorAgent: {bg:'rgba(16,185,129,.14)',  c:'#6ee7b7',  label:'Validator'},
+  System:         {bg:'rgba(100,116,139,.14)', c:'#94a3b8',  label:'System'},
+};
+
+function logRow(log, compact) {
+  const c = AGENT_C[log.agent]||AGENT_C.System;
+  const t = new Date(log.timestamp).toLocaleTimeString('en-IN');
+  return `<div style="display:flex;align-items:flex-start;gap:10px;">
+    <span style="background:${c.bg};color:${c.c};font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0;">${c.label}</span>
+    <div style="flex:1;min-width:0;">
+      <p style="font-size:12px;color:white;margin:0;font-weight:500;">${log.action}</p>
+      ${!compact&&log.details?`<p style="font-size:11px;color:#475569;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${log.details}</p>`:''}
+    </div>
+    <span style="font-size:11px;color:#475569;flex-shrink:0;">${t}</span>
+  </div>`;
+}
+
+function renderLogs(elId, limit, compact) {
+  const logs = (S.dash?.recent_logs||[]).slice(0,limit);
+  document.getElementById(elId).innerHTML = logs.length
+    ? logs.map(l=>logRow(l,compact)).join('')
+    : `<p style="color:#475569;font-size:13px;text-align:center;padding:40px 0;">No agent activity yet — process a regulation to start</p>`;
+}
+
+const SRC_C = {RBI:'#1d4ed8',SEBI:'#6d28d9',IRDAI:'#0f766e'};
+
+function renderRegulations() {
+  const el = document.getElementById('regulations-list');
+  if (!S.regs.length) {
+    el.innerHTML='<p style="color:#475569;text-align:center;padding:40px 0;">Loading…</p>'; return;
+  }
+  el.innerHTML = S.regs.map(reg=>`
+    <div class="glass" style="padding:20px;">
+      <div style="display:flex;align-items:flex-start;gap:14px;">
+        <span style="background:${SRC_C[reg.source]||'#334155'};color:white;font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;flex-shrink:0;">${reg.source}</span>
+        <div style="flex:1;min-width:0;">
+          <h3 style="font-size:14px;font-weight:600;color:white;margin:0 0 3px;">${reg.title}</h3>
+          <p style="font-size:11px;color:#64748b;margin:0;">${reg.circular_number}</p>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          ${reg.priority?`<span class="badge badge-${reg.priority}">${reg.priority}</span>`:''}
+          <span class="badge badge-${reg.status}">${reg.status}</span>
+        </div>
+      </div>
+      ${reg.summary?`<p style="font-size:13px;color:#cbd5e1;line-height:1.65;margin:12px 0 0;padding-left:12px;border-left:3px solid rgba(96,165,250,.35);">${reg.summary}</p>`:''}
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);">
+        <div style="font-size:12px;color:#64748b;display:flex;gap:16px;">
+          <span>Issued: ${new Date(reg.date_issued).toLocaleDateString('en-IN')}</span>
+          ${reg.map_count>0?`<span style="color:#60a5fa;font-weight:500;">${reg.map_count} MAPs generated</span>`:''}
+        </div>
+        ${reg.status==='pending'?`<button id="pb${reg.id}" onclick="processReg(${reg.id})" style="padding:7px 18px;background:#2563eb;border:none;color:white;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;box-shadow:0 0 0 0 rgba(59,130,246,.5);animation:ripple 2s infinite;">⚡ Run Agent Pipeline</button>`:''}
+        ${reg.status==='processing'?`<span style="color:#60a5fa;font-size:12px;font-weight:500;" class="blink">⚡ Agents working…</span>`:''}
+        ${reg.status==='processed'?`<span style="color:#34d399;font-size:12px;font-weight:500;">✓ Pipeline complete</span>`:''}
+        ${reg.status==='error'?`<span style="color:#f87171;font-size:12px;font-weight:500;">⚠ Error — check logs</span>`:''}
+      </div>
+    </div>`).join('');
+}
+
+async function processReg(id) {
+  const btn = document.getElementById('pb'+id);
+  if (btn) { btn.disabled=true; btn.textContent='Starting…'; btn.style.opacity='.6'; }
+  await fetch(`/api/regulations/${id}/process`, {method:'POST'});
+  setTimeout(fetchAll, 600);
+}
+
+const KAN_COLS = [
+  {key:'pending',     label:'Pending',     color:'#64748b'},
+  {key:'in_progress', label:'In Progress', color:'#f59e0b'},
+  {key:'completed',   label:'Completed',   color:'#10b981'},
+  {key:'overdue',     label:'Overdue',     color:'#ef4444'},
+];
+
+function renderMaps() {
+  const depts = [...new Set(S.maps.map(m=>m.department))].sort();
+  const sel = document.getElementById('dept-filter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All departments</option>' + depts.map(d=>`<option value="${d}"${cur===d?' selected':''}>${d}</option>`).join('');
+  const filtered = cur ? S.maps.filter(m=>m.department===cur) : S.maps;
+
+  KAN_COLS.forEach(col => {
+    const items = filtered.filter(m=>m.status===col.key);
+    document.getElementById('kanban-'+col.key).innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.07);">
+        <span style="font-weight:600;font-size:13px;color:white;">${col.label}</span>
+        <span style="background:#1e293b;color:#94a3b8;font-size:11px;padding:1px 9px;border-radius:9999px;">${items.length}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
+        ${items.length===0?'<p style="color:#334155;font-size:12px;text-align:center;padding:16px 0;">No items</p>':items.map(mapCard).join('')}
+      </div>`;
+  });
+}
+
+function daysLeft(dl) {
+  if (!dl) return null;
+  return Math.ceil((new Date(dl)-new Date())/86400000);
+}
+
+function mapCard(m) {
+  const dl = daysLeft(m.deadline);
+  const dlC = dl===null?'#475569':dl<0?'#f87171':dl<14?'#fbbf24':'#475569';
+  const dlT = dl===null?'':dl<0?`${Math.abs(dl)}d overdue`:`${dl}d left`;
+  let btn='';
+  if (m.status==='pending')     btn=`<button onclick="setStatus(${m.id},'in_progress')" style="font-size:11px;padding:4px 10px;background:rgba(245,158,11,.18);color:#fcd34d;border:1px solid rgba(245,158,11,.3);border-radius:4px;cursor:pointer;">▶ Start</button>`;
+  if (m.status==='in_progress') btn=`<button onclick="openModal(${m.id})" style="font-size:11px;padding:4px 10px;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);border-radius:4px;cursor:pointer;">✓ Submit Evidence</button>`;
+  if (m.status==='overdue')     btn=`<button onclick="setStatus(${m.id},'in_progress')" style="font-size:11px;padding:4px 10px;background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.3);border-radius:4px;cursor:pointer;">↩ Resume</button>`;
+  return `<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:11px;display:flex;flex-direction:column;gap:5px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+      <p style="font-size:12px;font-weight:600;color:white;margin:0;line-height:1.4;">${m.title}</p>
+      <span class="badge badge-${m.priority||'medium'}" style="font-size:10px;flex-shrink:0;">${m.priority||'med'}</span>
+    </div>
+    <p style="font-size:11px;color:#60a5fa;margin:0;">${m.department}</p>
+    <p style="font-size:11px;color:#64748b;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${m.description}</p>
+    ${dlT?`<p style="font-size:11px;font-weight:500;color:${dlC};margin:0;">${dlT}</p>`:''}
+    ${btn?`<div style="padding-top:3px;">${btn}</div>`:''}
+  </div>`;
+}
+
+async function setStatus(id, status) {
+  await fetch(`/api/maps/${id}/status`, {
+    method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status})
+  });
+  fetchAll();
+}
+
+function openModal(id) {
+  const m = S.maps.find(x=>x.id===id);
+  if (!m) return;
+  S.currentMapId = id;
+  document.getElementById('modal-title').textContent   = m.title;
+  document.getElementById('modal-outcome').textContent = 'Required: ' + (m.measurable_outcome||'—');
+  document.getElementById('modal-evidence').value      = '';
+  document.getElementById('modal-form').classList.remove('hidden');
+  document.getElementById('modal-result').classList.add('hidden');
+  document.getElementById('validation-modal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('validation-modal').classList.add('hidden');
+  S.currentMapId = null;
+}
+
+async function submitValidation() {
+  const evidence = document.getElementById('modal-evidence').value.trim();
+  if (!evidence) return;
+  const btn = document.getElementById('modal-submit');
+  btn.disabled=true; btn.textContent='ValidatorAgent thinking…';
+  const res = await fetch(`/api/maps/${S.currentMapId}/validate`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({evidence})
+  });
+  const r = await res.json();
+  btn.disabled=false; btn.textContent='Submit to ValidatorAgent';
+
+  const ok = r.is_valid;
+  const rc = ok?'#10b981':'#ef4444';
+  const rb = ok?'rgba(16,185,129,.1)':'rgba(239,68,68,.1)';
+  const rb2= ok?'rgba(16,185,129,.3)':'rgba(239,68,68,.3)';
+  document.getElementById('modal-result').innerHTML = `
+    <div style="background:${rb};border:1px solid ${rb2};border-radius:8px;padding:16px;">
+      <p style="color:${rc};font-weight:700;margin:0 0 6px;">${ok?'✓ Completion Validated':'✗ Validation Failed'}</p>
+      <p style="color:#cbd5e1;font-size:13px;margin:0 0 4px;">${r.reason||''}</p>
+      <p style="color:#94a3b8;font-size:12px;margin:0 0 6px;">Confidence: ${((r.confidence||0)*100).toFixed(0)}%</p>
+      ${(r.gaps||[]).length?`<ul style="color:#fca5a5;font-size:12px;margin:0;padding-left:16px;">${r.gaps.map(g=>`<li>${g}</li>`).join('')}</ul>`:''}
+      <button onclick="closeModal();fetchAll();" style="margin-top:12px;padding:6px 16px;background:#1e293b;border:none;color:white;border-radius:6px;cursor:pointer;font-size:13px;">Close</button>
+    </div>`;
+  document.getElementById('modal-form').classList.add('hidden');
+  document.getElementById('modal-result').classList.remove('hidden');
+  fetchAll();
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+fetchAll();
+setInterval(fetchAll, 4000);
+</script>
+</body>
+</html>
